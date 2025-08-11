@@ -1,0 +1,41 @@
+import Fastify from 'fastify';
+import { bulkScan, startWatcher } from './watcher.js';
+import { listJobs, retryFailed, upsertJob } from './db.js';
+import { Config, ensureDirs } from './config.js';
+import { Worker } from './worker.js';
+import { statSync } from 'fs';
+
+export async function buildServer() {
+  ensureDirs();
+  const app = Fastify({ logger: true });
+  const worker = new Worker();
+  const watcher = startWatcher();
+  worker.start();
+
+  // periodic rescan
+  setInterval(() => bulkScan().catch(() => {}), Config.RESCAN_INTERVAL_SEC * 1000);
+
+  app.get('/health', async () => ({ ok: true }));
+  app.get('/jobs', async (req) => {
+    const status = (req.query as any)?.status as string | undefined;
+    return listJobs(status);
+  });
+
+  app.post('/scan', async () => { await bulkScan(); return { enqueued: true }; });
+
+  app.post('/enqueue', async (req, reply) => {
+    const body = req.body as { path: string };
+    try {
+      const st = statSync(body.path);
+      await upsertJob(body.path, st.size, st.mtimeMs / 1000);
+      return { ok: true };
+    } catch {
+      reply.code(400); return { ok: false, error: 'file not found' };
+    }
+  });
+
+  app.post('/retry-failed', async () => { await retryFailed(); return { ok: true }; });
+
+  app.addHook('onClose', async () => { await watcher.close(); worker.stop(); });
+  return app;
+}

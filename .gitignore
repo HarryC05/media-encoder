@@ -1,0 +1,6 @@
+dist
+.DS_Store
+docker
+node_modules
+.env
+package-lock.json

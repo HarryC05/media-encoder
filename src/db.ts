@@ -1,0 +1,86 @@
+import { Config } from './config.js';
+import pg from 'pg';
+import { readFileSync } from 'fs';
+
+const pool = new pg.Pool({ connectionString: Config.DATABASE_URL });
+
+export async function initDb() {
+  const sql = readFileSync('sql/001_init.sql', 'utf8');
+  await pool.query(sql);
+}
+
+export type JobRow = {
+  id: number; path: string; status: string; retries: number; max_retries: number;
+};
+
+export async function upsertJob(path: string, size: number, mtime: number, priority = 100) {
+  await pool.query(
+    `INSERT INTO jobs(path,status,priority,retries,max_retries,size_bytes,mtime)
+     VALUES($1,'queued',$2,0,$3,$4,$5)
+     ON CONFLICT(path) DO UPDATE SET
+       status = CASE WHEN EXCLUDED.mtime != jobs.mtime OR EXCLUDED.size_bytes != jobs.size_bytes THEN 'queued' ELSE jobs.status END,
+       priority = EXCLUDED.priority,
+       size_bytes = EXCLUDED.size_bytes,
+       mtime = EXCLUDED.mtime`,
+    [path, priority, Config.JOB_MAX_RETRIES, size, mtime]
+  );
+}
+
+export async function listJobs(status?: string) {
+  const res = await pool.query(`SELECT * FROM jobs ${status ? 'WHERE status = $1' : ''} ORDER BY created_at DESC LIMIT 500`, status ? [status] : []);
+  return res.rows;
+}
+
+export async function claimJobs(limit: number): Promise<JobRow[]> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const res = await client.query(
+      `SELECT id, path, status, retries, max_retries
+       FROM jobs
+       WHERE status = 'queued'
+       ORDER BY priority, created_at
+       FOR UPDATE SKIP LOCKED
+       LIMIT $1`, [limit]
+    );
+    const ids = res.rows.map(r => r.id);
+    if (ids.length) {
+      await client.query(
+        `UPDATE jobs SET status = 'running', started_at = now() WHERE id = ANY($1::bigint[])`, [ids]
+      );
+    }
+    await client.query('COMMIT');
+    return res.rows as JobRow[];
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function markSuccess(id: number) {
+  await pool.query(`UPDATE jobs SET status='success', finished_at=now() WHERE id=$1`, [id]);
+}
+
+export async function markFailed(id: number, error: string, willRetry: boolean) {
+  if (willRetry) {
+    await pool.query(`UPDATE jobs SET status='queued', retries=retries+1, error=$2 WHERE id=$1`, [id, error.slice(0, 4000)]);
+  } else {
+    await pool.query(`UPDATE jobs SET status='failed', error=$2, finished_at=now() WHERE id=$1`, [id, error.slice(0, 4000)]);
+  }
+}
+
+export async function retryFailed() {
+  await pool.query(`UPDATE jobs SET status='queued', retries=0 WHERE status='failed'`);
+}
+
+export async function markSuccessByPath(path: string, size: number | null, mtime: number | null) {
+  await pool.query(
+    `INSERT INTO jobs(path,status,retries,max_retries,size_bytes,mtime,created_at,updated_at,finished_at)
+     VALUES($1,'success',0,0,$2,$3,now(),now(),now())
+     ON CONFLICT(path) DO UPDATE SET
+       status='success', size_bytes=COALESCE($2,jobs.size_bytes), mtime=COALESCE($3,jobs.mtime), finished_at=now(), updated_at=now()`,
+    [path, size, mtime]
+  );
+}

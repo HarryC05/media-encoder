@@ -3,4 +3,3 @@ dist
 docker
 node_modules
 .env
-package-lock.json

@@ -1,9 +1,10 @@
 import Fastify from 'fastify';
 import { bulkScan, startWatcher } from './watcher.js';
-import { listJobs, retryFailed, upsertJob } from './db.js';
+import { listJobs, retryFailed, shouldEnqueue, upsertJob } from './db.js';
 import { Config, ensureDirs } from './config.js';
 import { Worker } from './worker.js';
 import { statSync } from 'fs';
+import { asIndexPath } from './paths.js';
 
 export async function buildServer() {
   ensureDirs();
@@ -27,8 +28,12 @@ export async function buildServer() {
     const body = req.body as { path: string };
     try {
       const st = statSync(body.path);
-      await upsertJob(body.path, st.size, st.mtimeMs / 1000);
-      return { ok: true };
+      const key = asIndexPath(body.path);
+      const decision = await shouldEnqueue(key, st.size, st.mtimeMs / 1000);
+      if (decision === 'enqueue') {
+        await upsertJob(key, st.size, st.mtimeMs / 1000);
+      }
+      return { ok: true, decision };
     } catch {
       reply.code(400); return { ok: false, error: 'file not found' };
     }

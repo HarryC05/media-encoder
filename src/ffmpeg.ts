@@ -82,8 +82,8 @@ export async function buildFfmpegCmd(src: string): Promise<string[]> {
 }
 
 export async function encode(src: string): Promise<string> {
-  const tmp = `/tmp/${src.split('/').pop()!.replace(/\.[^.]+$/, '')}.tmp.mkv`;
-  const out = src.replace(/\.[^.]+$/, '.mkv');
+  const tmp = `/tmp/${src.split('/').pop()!.replace(/\.[^.]+$/, '')}.tmp${Config.OUTPUT_EXT}`;
+  const out = src.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
   const args = await buildFfmpegCmd(src);
   const { code, stderr } = await run('ffmpeg', [...args, tmp]);
   if (code !== 0) throw new Error(stderr || 'ffmpeg failed');

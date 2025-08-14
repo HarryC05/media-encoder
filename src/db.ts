@@ -13,6 +13,32 @@ export type JobRow = {
   id: number; path: string; status: string; retries: number; max_retries: number;
 };
 
+export type EnqueueDecision = 'enqueue' | 'skip' | 'already-active';
+
+export async function shouldEnqueue(
+  path: string,
+  size: number,
+  mtime: number
+): Promise<EnqueueDecision> {
+  const { rows } = await pool.query(
+    `SELECT status, size_bytes, mtime FROM jobs WHERE path = $1`,
+    [path]
+  );
+  if (rows.length === 0) return 'enqueue';
+
+  const r = rows[0];
+  const sameMeta =
+    (r.size_bytes ?? null) === size &&
+    Number(r.mtime ?? NaN) === mtime;
+
+  if (r.status === 'queued' || r.status === 'running') return 'already-active';
+  if (r.status === 'success' && sameMeta) return 'skip';
+
+  // success but file changed, or failed: re-enqueue
+  return 'enqueue';
+}
+
+
 export async function upsertJob(path: string, size: number, mtime: number, priority = 100) {
   await pool.query(
     `INSERT INTO jobs(path,status,priority,retries,max_retries,size_bytes,mtime)

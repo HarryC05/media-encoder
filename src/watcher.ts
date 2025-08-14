@@ -2,6 +2,7 @@ import chokidar from 'chokidar';
 import { Config } from './config.js';
 import { statSync } from 'fs';
 import { upsertJob } from './db.js';
+import { asIndexPath } from './paths.js';
 
 function isExcluded(path: string) {
   return Config.EXCLUDE_GLOB.some(g => path.endsWith(g.replace('*', '')));
@@ -33,7 +34,7 @@ export function startWatcher() {
     if (!lower.endsWith('.mkv') && !lower.endsWith('.mp4') && !lower.endsWith('.mov')) return;
     if (await stable(path, Config.STABILISE_SEC)) {
       const st = statSync(path);
-      await upsertJob(path, st.size, st.mtimeMs / 1000);
+      await upsertJob(asIndexPath(path), st.size, st.mtimeMs / 1000);
     }
   };
 
@@ -53,7 +54,7 @@ export async function bulkScan() {
       else {
         const lower = full.toLowerCase();
         if ((lower.endsWith('.mkv') || lower.endsWith('.mp4') || lower.endsWith('.mov')) && !isExcluded(full)) {
-          upsertJob(full, s.size, s.mtimeMs / 1000);
+          upsertJob(asIndexPath(full), s.size, s.mtimeMs / 1000);
         }
       }
     }

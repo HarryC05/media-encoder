@@ -4,6 +4,7 @@ import { listJobs, retryFailed, upsertJob } from './db.js';
 import { Config, ensureDirs } from './config.js';
 import { Worker } from './worker.js';
 import { statSync } from 'fs';
+import { asIndexPath } from './paths.js';
 
 export async function buildServer() {
   ensureDirs();
@@ -27,7 +28,7 @@ export async function buildServer() {
     const body = req.body as { path: string };
     try {
       const st = statSync(body.path);
-      await upsertJob(body.path, st.size, st.mtimeMs / 1000);
+      await upsertJob(asIndexPath(body.path), st.size, st.mtimeMs / 1000);
       return { ok: true };
     } catch {
       reply.code(400); return { ok: false, error: 'file not found' };

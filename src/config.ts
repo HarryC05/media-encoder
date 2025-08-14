@@ -17,7 +17,7 @@ export const Config = {
   TELEGRAM_CHAT_ID: env('TELEGRAM_CHAT_ID') || undefined,
   DB_DRIVER: env('DB_DRIVER', 'postgres') as 'postgres' | 'sqlite',
   DATABASE_URL: env('DATABASE_URL'),
-  SQLITE_PATH: env('SQLITE_PATH', '/app/db/encoder.sqlite')
+  OUTPUT_EXT: env('OUTPUT_EXT', '.mkv'),
 };
 
 export function ensureDirs() {

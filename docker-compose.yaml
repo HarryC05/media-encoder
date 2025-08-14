@@ -1,21 +1,4 @@
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: media-encoder-db
-    environment:
-      POSTGRES_DB: encoder
-      POSTGRES_USER: encoder
-      POSTGRES_PASSWORD: encoderpass
-    volumes:
-      - ./docker/pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U encoder -d encoder"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    ports:
-      - "127.0.0.1:5432:5432"
-
   app:
     build: .
     container_name: media-encoder
@@ -23,22 +6,22 @@ services:
       db:
         condition: service_healthy
     environment:
-      PORT: 8080
-      MAX_WORKERS: 6
+      TZ: Europe/London
+      DATABASE_URL: postgresql://encoder:encoderpass@db:5432/encoder
+      DB_DRIVER: postgres
+      EXCLUDE_GLOB: "*.tmp.mkv"
       FFMPEG_THREADS: 4
+      IMPORT_CSV_ON_BOOT: false
       JOB_MAX_RETRIES: 2
-      STABILISE_SEC: 20
+      MAX_WORKERS: 6
+      PORT: 8080
       RESCAN_INTERVAL_SEC: 3600
+      STABILISE_SEC: 20
+      VIDEO_CRF: 20
+      VIDEO_PRESET: superfast
       WATCH_DIRS: |
         /app/media/movies,/app/media/movies-4k,/app/media/shows,
         /app/media/movies-new,/app/media/movies-4k-new,/app/media/shows-new
-      EXCLUDE_GLOB: "*.tmp.mkv"
-      VIDEO_CRF: 20
-      VIDEO_PRESET: superfast
-      DB_DRIVER: postgres
-      DATABASE_URL: postgresql://encoder:encoderpass@db:5432/encoder
-      IMPORT_CSV_ON_BOOT: true
-      IMPORT_CSV_PATH: /app/logs/encode_log.csv
       # TELEGRAM_BOT_TOKEN: "..."
       # TELEGRAM_CHAT_ID: "..."
     volumes:
@@ -48,13 +31,35 @@ services:
       - ./docker/media/Movies-new:/app/media/movies-new
       - ./docker/media/Movies-4K-new:/app/media/movies-4k-new
       - ./docker/media/Shows-new:/app/media/shows-new
-      - ./docker/logs:/app/logs
       - ./docker/transcode/media-encoder:/tmp
     ports:
       - "8080:8080"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 30s
-      timeout: 5s
       retries: 3
+      test:
+        - CMD
+        - curl
+        - '-fsS'
+        - http://localhost:8080/health
+      timeout: 5s
+  db:
+    container_name: media-encoder-db
+    environment:
+      TZ: Europe/London
+      POSTGRES_DB: encoder
+      POSTGRES_USER: encoder
+      POSTGRES_PASSWORD: encoderpass
+    healthcheck:
+      interval: 10s
+      retries: 5
+      test:
+        - CMD-SHELL
+        - pg_isready -U encoder -d encoder
+      timeout: 5s
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./docker/pgdata:/var/lib/postgresql/data

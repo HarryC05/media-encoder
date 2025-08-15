@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "dev": "tsx watch src/main.ts"
+    "dev": "tsx watch src/main.ts",
+    "tool:backfill-meta": "node dist/tools/backfill_meta.js"
   },
   "dependencies": {
     "chokidar": "^4.0.3",

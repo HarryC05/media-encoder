@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1
+- Update status if previous was failed
+
 ## 1.1.0
 - Add telegram fail notifications
 

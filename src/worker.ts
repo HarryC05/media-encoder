@@ -40,7 +40,7 @@ export class Worker {
       await markSuccessByPath(outPath, size, mtime);
     } catch (e: any) {
       const willRetry = job.retries + 1 <= job.max_retries;
-      await markFailed(job.id, String(e?.message || e), willRetry, outPath);
+      await markFailed(job.id, String(e?.message || e), willRetry, job.path);
     } finally {
       this.inFlight -= 1;
     }

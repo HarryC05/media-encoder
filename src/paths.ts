@@ -2,7 +2,7 @@ import { realpathSync } from "fs";
 import { normalize } from "path";
 import { Config } from "./config.js";
 
-export function asIndexPath( p: string ): string {
+export function asIndexPath( p: string ): string[] {
   let rp = p;
 
   try {
@@ -13,5 +13,7 @@ export function asIndexPath( p: string ): string {
 
   const norm = normalize(rp);
 
-  return norm.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
+  const outputDir = norm.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
+
+  return norm === outputDir ? [outputDir] : [norm, outputDir];
 }

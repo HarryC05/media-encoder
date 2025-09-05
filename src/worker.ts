@@ -1,6 +1,6 @@
 import { statSync } from 'fs';
 import { Config } from './config.js';
-import { claimJobs, markFailed, markSuccess, JobRow, markSuccessByPath } from './db.js';
+import { claimJobs, markFailed, markSuccess, JobRow } from './db.js';
 import { encode } from './ffmpeg.js';
 
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
@@ -37,7 +37,7 @@ export class Worker {
         size = st.size;
         mtime = st.mtimeMs / 1000;
       } catch {}
-      await markSuccessByPath(outPath, size, mtime);
+      await markSuccess(job.id,outPath, size, mtime);
     } catch (e: any) {
       const willRetry = job.retries + 1 <= job.max_retries;
       await markFailed(job.id, String(e?.message || e), willRetry, job.path);

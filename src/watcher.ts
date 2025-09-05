@@ -2,7 +2,6 @@ import chokidar from 'chokidar';
 import { Config } from './config.js';
 import { statSync } from 'fs';
 import { shouldEnqueue, upsertJob } from './db.js';
-import { asIndexPath } from './paths.js';
 
 function isExcluded(path: string) {
   return Config.EXCLUDE_GLOB.some(g => path.endsWith(g.replace('*', '')));
@@ -34,10 +33,9 @@ export function startWatcher() {
     if (!lower.endsWith('.mkv') && !lower.endsWith('.mp4') && !lower.endsWith('.mov')) return;
     if (await stable(path, Config.STABILISE_SEC)) {
       const st = statSync(path);
-      const key = asIndexPath(path);
-      const decision = await shouldEnqueue(key, st.size, st.mtimeMs / 1000);
+      const decision = await shouldEnqueue(path, st.size, st.mtimeMs / 1000);
       if (decision === 'enqueue') {
-        await upsertJob(key, st.size, st.mtimeMs / 1000);
+        await upsertJob(path, st.size, st.mtimeMs / 1000);
       }
     }
   };
@@ -59,10 +57,9 @@ export async function bulkScan() {
       } else {
         const lower = full.toLowerCase();
         if ((lower.endsWith('.mkv') || lower.endsWith('.mp4') || lower.endsWith('.mov')) && !isExcluded(full)) {
-          const key = asIndexPath(full);
-          const decision = await shouldEnqueue(key, s.size, s.mtimeMs / 1000);
+          const decision = await shouldEnqueue(full, s.size, s.mtimeMs / 1000);
           if (decision === 'enqueue') {
-            await upsertJob(key, s.size, s.mtimeMs / 1000);
+            await upsertJob(full, s.size, s.mtimeMs / 1000);
           }
         }
       }

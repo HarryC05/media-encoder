@@ -2,6 +2,8 @@
 
 ## 1.1.1
 - Update status if previous was failed
+- Add entry with original file name
+- Mark success by id and update the path on completion
 
 ## 1.1.0
 - Add telegram fail notifications

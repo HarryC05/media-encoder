@@ -89,11 +89,31 @@ export async function markSuccess(id: number) {
   await pool.query(`UPDATE jobs SET status='success', finished_at=now() WHERE id=$1`, [id]);
 }
 
-export async function markFailed(id: number, error: string, willRetry: boolean) {
+export async function markFailed(id: number, error: string, willRetry: boolean, outPath: string) {
   if (willRetry) {
     await pool.query(`UPDATE jobs SET status='queued', retries=retries+1, error=$2 WHERE id=$1`, [id, error.slice(0, 4000)]);
   } else {
     await pool.query(`UPDATE jobs SET status='failed', error=$2, finished_at=now() WHERE id=$1`, [id, error.slice(0, 4000)]);
+
+    // Send telegram notification if configured
+    if (Config.TELEGRAM_BOT_TOKEN && Config.TELEGRAM_CHAT_ID) {
+      const message = `🚨🚨 *Job #${id} has failed.* 🚨🚨\n*Error:* \`\`\`${error}\`\`\`\n*Output Path:* \`${outPath}\``;
+      const url = `https://api.telegram.org/bot${Config.TELEGRAM_BOT_TOKEN}/sendMessage`;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: Config.TELEGRAM_CHAT_ID,
+            text: message,
+            parse_mode: 'markdown',
+            disable_web_page_preview: true,
+          }),
+        });
+      } catch (e) {
+        console.error('Failed to send Telegram notification:', e);
+      }
+    }
   }
 }
 

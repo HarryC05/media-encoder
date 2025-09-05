@@ -44,7 +44,11 @@ export async function upsertJob(path: string, size: number, mtime: number, prior
     `INSERT INTO jobs(path,status,priority,retries,max_retries,size_bytes,mtime)
      VALUES($1,'queued',$2,0,$3,$4,$5)
      ON CONFLICT(path) DO UPDATE SET
-       status = CASE WHEN EXCLUDED.mtime != jobs.mtime OR EXCLUDED.size_bytes != jobs.size_bytes THEN 'queued' ELSE jobs.status END,
+       status = CASE
+         WHEN jobs.status = 'failed' THEN 'queued'
+         WHEN EXCLUDED.mtime != jobs.mtime OR EXCLUDED.size_bytes != jobs.size_bytes THEN 'queued'
+         ELSE jobs.status
+       END,
        priority = EXCLUDED.priority,
        size_bytes = EXCLUDED.size_bytes,
        mtime = EXCLUDED.mtime`,

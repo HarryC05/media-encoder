@@ -107,6 +107,7 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
     args.push('-map', '0:v:0', '-c:v', 'copy');
   } else {
     if (fpsOut) args.push('-r', String(fpsOut));
+    args.push('-map', '0:v:0');
     const wantHevc = decideHevc(src, width, height, bitrate);
 
     if (wantHevc) {
@@ -183,7 +184,8 @@ export async function encode(src: string): Promise<string> {
   const base = src.split('/').pop()!.replace(/\.[^.]+$/, '');
   const uniq = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const tmp = `/tmp/${base}.tmp-${uniq}${Config.OUTPUT_EXT}`;
-  const log = path.join('/app/logs', `${base}.attempt-${uniq}.log`);
+  const logDir = Config.LOG_DIR || path.join(process.cwd(), 'logs');
+  const log = path.join(logDir, `${base}.attempt-${uniq}.log`);
   const out = src.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
 
   const args = await buildFfmpegCmd(src, uniq);
@@ -198,8 +200,17 @@ export async function encode(src: string): Promise<string> {
 
     if (canFallback) {
       // Retry once with x264 to keep the queue flowing
-      const x264Args = args.map(a => (a === 'libx265' ? 'libx264' : a))
-                           .filter(a => a !== '-x265-params'); // drop x265-only param
+      // Remove both '-x265-params' and its value from the args array
+      const x264Args = [];
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === 'libx265') {
+          x264Args.push('libx264');
+        } else if (args[i] === '-x265-params') {
+          i++; // skip the value as well
+        } else {
+          x264Args.push(args[i]);
+        }
+      }
       const r2 = await runFfmpeg([...x264Args, tmp], log);
       code = r2.code; stderr = r2.stderr; timedOut = r2.timedOut;
     }

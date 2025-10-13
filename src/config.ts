@@ -22,6 +22,7 @@ export const Config = {
   DB_DRIVER: env('DB_DRIVER', 'postgres') as 'postgres' | 'sqlite',
   DATABASE_URL: env('DATABASE_URL'),
   OUTPUT_EXT: env('OUTPUT_EXT', '.mkv'),
+  LOG_DIR: env('LOG_DIR', '/app/logs'),
 };
 
 export function ensureDirs() {

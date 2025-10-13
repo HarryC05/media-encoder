@@ -20,8 +20,7 @@ services:
       VIDEO_CRF: 20
       VIDEO_PRESET: superfast
       WATCH_DIRS: |
-        /app/media/movies,/app/media/movies-4k,/app/media/shows,
-        /app/media/movies-new,/app/media/movies-4k-new,/app/media/shows-new
+        /app/media/movies,/app/media/movies-4k,/app/media/shows
       # TELEGRAM_BOT_TOKEN: "..."
       # TELEGRAM_CHAT_ID: "..."
     volumes:

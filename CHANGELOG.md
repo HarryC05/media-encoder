@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+- enhance ffmpeg encoding options
+- add codec policy and HEVC support
+- improve logging
+- refine error handling
+
 ## 1.1.2
 - Fix issue with hanging runs
 

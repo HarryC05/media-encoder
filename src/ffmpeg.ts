@@ -107,6 +107,7 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
     args.push('-map', '0:v:0', '-c:v', 'copy');
   } else {
     if (fpsOut) args.push('-r', String(fpsOut));
+    args.push('-map', '0:v:0');
     const wantHevc = decideHevc(src, width, height, bitrate);
 
     if (wantHevc) {

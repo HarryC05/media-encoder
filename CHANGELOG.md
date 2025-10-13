@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.2
+- Fix issue with hanging runs
+
 ## 1.1.1
 - Update status if previous was failed
 - Add entry with original file name

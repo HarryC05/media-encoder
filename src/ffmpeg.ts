@@ -1,5 +1,6 @@
 import { Config } from './config.js';
 import { spawn } from 'child_process';
+import { statSync, unlinkSync } from 'fs';
 
 const VIDEO_NORMALISE: Record<number, number> = { 50.0: 25, 60.0: 30, 59.94: 29.97 };
 
@@ -11,6 +12,26 @@ async function run(cmd: string, args: string[]): Promise<{ code: number; stdout:
     p.stderr.on('data', d => err += d.toString());
     p.on('error', reject);
     p.on('close', code => resolve({ code: code ?? 1, stdout: out, stderr: err }));
+  });
+}
+
+// ffmpeg-only runner with timeout & kill
+async function runFfmpeg(args: string[], timeoutMs = 2 * 60 * 60 * 1000) {
+  return new Promise<{ code: number; stdout: string; stderr: string; timedOut: boolean }>((resolve, reject) => {
+    const p = spawn('ffmpeg', args);
+    let out = ''; let err = ''; let finished = false; let timer: NodeJS.Timeout;
+    p.stdout.on('data', d => out += d.toString());
+    p.stderr.on('data', d => err += d.toString());
+    p.on('error', e => { if (!finished) { finished = true; clearTimeout(timer); reject(e); } });
+    p.on('close', code => { if (!finished) { finished = true; clearTimeout(timer); resolve({ code: code ?? 1, stdout: out, stderr: err, timedOut: false }); } });
+    timer = setTimeout(() => {
+      if (finished) return;
+      // Try graceful then hard kill
+      p.kill('SIGTERM');
+      setTimeout(() => { if (!finished) p.kill('SIGKILL'); }, 15000);
+      finished = true;
+      resolve({ code: 137, stdout: out, stderr: err || 'ffmpeg timeout', timedOut: true });
+    }, timeoutMs);
   });
 }
 
@@ -82,11 +103,28 @@ export async function buildFfmpegCmd(src: string): Promise<string[]> {
 }
 
 export async function encode(src: string): Promise<string> {
-  const tmp = `/tmp/${src.split('/').pop()!.replace(/\.[^.]+$/, '')}.tmp${Config.OUTPUT_EXT}`;
+  // Unique tmp per attempt to avoid collision with previous failed runs
+  const base = src.split('/').pop()!.replace(/\.[^.]+$/, '');
+  const uniq = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const tmp = `/tmp/${base}.tmp-${uniq}${Config.OUTPUT_EXT}`;
+
   const out = src.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
   const args = await buildFfmpegCmd(src);
-  const { code, stderr } = await run('ffmpeg', [...args, tmp]);
-  if (code !== 0) throw new Error(stderr || 'ffmpeg failed');
+  const { code, stderr, timedOut } = await runFfmpeg([...args, tmp]);
+
+  // On any failure or timeout, remove tmp and surface error
+  if (code !== 0) {
+    try { unlinkSync(tmp); } catch {}
+    throw new Error((timedOut ? 'timeout: ' : '') + (stderr || 'ffmpeg failed'));
+  }
+
+  // Ensure we never promote a 0-byte file
+  let sz = 0;
+  try { sz = statSync(tmp).size; } catch {}
+  if (sz <= 0) {
+    try { unlinkSync(tmp); } catch {}
+    throw new Error('ffmpeg produced empty output');
+  }
 
   // Replace original
   const { code: rmCode } = await run('sh', ['-c', `rm -f ${JSON.stringify(src)} && mv ${JSON.stringify(tmp)} ${JSON.stringify(out)}`]);

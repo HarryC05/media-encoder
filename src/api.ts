@@ -8,6 +8,12 @@ import { statSync } from 'fs';
 export async function buildServer() {
   ensureDirs();
   const app = Fastify({ logger: true });
+  // Clean any stale tmp artifacts older than ~30 minutes
+  try {
+    const { execSync } = await import('node:child_process');
+    execSync(`find /tmp -maxdepth 1 -type f -name '*.tmp-*.mkv' -mmin +30 -delete || true`);
+  } catch {}
+
   const worker = new Worker();
   const watcher = startWatcher();
   worker.start();

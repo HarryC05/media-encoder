@@ -199,8 +199,17 @@ export async function encode(src: string): Promise<string> {
 
     if (canFallback) {
       // Retry once with x264 to keep the queue flowing
-      const x264Args = args.map(a => (a === 'libx265' ? 'libx264' : a))
-                           .filter(a => a !== '-x265-params'); // drop x265-only param
+      // Remove both '-x265-params' and its value from the args array
+      const x264Args = [];
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === 'libx265') {
+          x264Args.push('libx264');
+        } else if (args[i] === '-x265-params') {
+          i++; // skip the value as well
+        } else {
+          x264Args.push(args[i]);
+        }
+      }
       const r2 = await runFfmpeg([...x264Args, tmp], log);
       code = r2.code; stderr = r2.stderr; timedOut = r2.timedOut;
     }

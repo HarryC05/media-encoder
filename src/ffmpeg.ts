@@ -184,7 +184,8 @@ export async function encode(src: string): Promise<string> {
   const base = src.split('/').pop()!.replace(/\.[^.]+$/, '');
   const uniq = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const tmp = `/tmp/${base}.tmp-${uniq}${Config.OUTPUT_EXT}`;
-  const log = path.join('/app/logs', `${base}.attempt-${uniq}.log`);
+  const logDir = Config.LOG_DIR || path.join(process.cwd(), 'logs');
+  const log = path.join(logDir, `${base}.attempt-${uniq}.log`);
   const out = src.replace(/\.[^.]+$/, Config.OUTPUT_EXT);
 
   const args = await buildFfmpegCmd(src, uniq);

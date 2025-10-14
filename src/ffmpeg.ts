@@ -154,18 +154,30 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
     }
   }
 
-  // -------- Subtitles (best effort, English preferred if tagged) --------
+  // -------- Subtitles (Matroska-safe) --------
+  // Only mux codecs MkV handles well; transcode mov_text->srt; skip the rest.
+  const mkvOk = new Set(['subrip', 'ass', 'ssa', 'hdmv_pgs_subtitle', 'dvd_subtitle', 'webvtt']);
   streams.forEach((s: any, i: number) => {
-    if (s.codec_type === 'subtitle') {
-      // If language is English, include; otherwise you can choose to include all
-      if (s.tags?.language === 'eng') {
-        args.push('-map', `0:${i}`);
-        if (s.codec_name === 'subrip') args.push('-c:s', 'copy');
-        else if (s.codec_name === 'mov_text') args.push('-c:s', 'srt');
-        else args.push('-c:s', 'copy');
-      }
+    if (s.codec_type !== 'subtitle') return;
+
+    const lang = (s.tags?.language || '').toLowerCase();
+
+    // keep English if tagged; extend here if you want more languages
+    if (lang && lang !== 'eng') return;
+
+    const c = (s.codec_name || '').toLowerCase();
+
+    if (c === 'mov_text') {
+      args.push('-map', `0:${i}`, '-c:s', 'srt');
+    } else if (mkvOk.has(c)) {
+      args.push('-map', `0:${i}`, '-c:s', 'copy');
+    } else {
+      // skip unsupported subtitle types to avoid "codec 0 not supported"
     }
   });
+
+  // Drop any 'data' streams (e.g., teletext, 608/708) that can break mkv muxing
+  args.push('-map', '-0:d?');
 
   // For MP4 you'd add: args.push('-movflags', '+faststart');
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- Label secondary audio tracks with codec/channel count for easier manual selection in Plex
+
 ## 1.2.0
 - enhance ffmpeg encoding options
 - add codec policy and HEVC support

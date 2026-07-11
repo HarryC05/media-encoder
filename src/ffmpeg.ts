@@ -127,9 +127,11 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
   }
 
   // -------- Audio handling --------
-  // Pick first audio for a robust stereo downmix and mark it default.
+  // Pick first audio for a robust stereo downmix and mark it default
+  // (kept as default deliberately — some Plex clients error rather than
+  // gracefully falling back when the default track isn't direct-playable)
   const audioStreams = streams
-    .map((s: any, i: number) => ({ i, codec: s.codec_name, type: s.codec_type }))
+    .map((s: any, i: number) => ({ i, codec: s.codec_name, type: s.codec_type, channels: Number(s.channels ?? 0) }))
     .filter((s: any) => s.type === 'audio');
 
   if (!audioStreams.length) {
@@ -145,11 +147,14 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
     ];
     args.push(...aArgs);
 
-    // Copy any other audio streams as-is (preserve extra tracks)
+    // Copy any other audio streams as-is (preserve extra tracks), labelling
+    // each clearly by codec/channel count so they're easy to pick manually
+    // in Plex when you want the full surround/Atmos mix.
     let outAudioIdx = 1;
     for (const s of audioStreams) {
       if (s.i === downmixIndex) continue;
-      args.push('-map', `0:${s.i}`, `-c:a:${outAudioIdx}`, 'copy');
+      const label = `${(s.codec || 'audio').toUpperCase()}${s.channels ? ` ${s.channels}ch` : ''}`;
+      args.push('-map', `0:${s.i}`, `-c:a:${outAudioIdx}`, 'copy', `-metadata:s:a:${outAudioIdx}`, `title=${label}`);
       outAudioIdx += 1;
     }
   }

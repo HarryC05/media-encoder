@@ -127,17 +127,28 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
   }
 
   // -------- Audio handling --------
-  // Pick first audio for a robust stereo downmix and mark it default
-  // (kept as default deliberately — some Plex clients error rather than
-  // gracefully falling back when the default track isn't direct-playable)
+  // Downmix the preferred-language audio track (AUDIO_PREFERRED_LANG, default
+  // English) to stereo AAC and mark it default; fall back to the first audio
+  // track when none matches. A stereo AAC default is kept deliberately — some
+  // Plex clients error rather than gracefully falling back when the default
+  // track isn't direct-playable.
   const audioStreams = streams
-    .map((s: any, i: number) => ({ i, codec: s.codec_name, type: s.codec_type, channels: Number(s.channels ?? 0) }))
+    .map((s: any, i: number) => ({
+      i,
+      codec: s.codec_name,
+      type: s.codec_type,
+      channels: Number(s.channels ?? 0),
+      lang: (s.tags?.language || '').toLowerCase(),
+    }))
     .filter((s: any) => s.type === 'audio');
 
   if (!audioStreams.length) {
     // Some sources truly have no audio; continue without adding an audio stream.
   } else {
-    const downmixIndex = audioStreams[0].i;
+    const preferred = Config.AUDIO_PREFERRED_LANG;
+    const downmixIndex = (
+      (preferred && audioStreams.find((s: any) => s.lang === preferred)) || audioStreams[0]
+    ).i;
     // Robust downmix across 5.1/7.1/Atmos layouts without fragile channel math
     const aArgs = [
       '-map', `0:${downmixIndex}`, '-ac', '2',
@@ -154,7 +165,12 @@ export async function buildFfmpegCmd(src: string, attemptTag?: string): Promise<
     for (const s of audioStreams) {
       if (s.i === downmixIndex) continue;
       const label = `${(s.codec || 'audio').toUpperCase()}${s.channels ? ` ${s.channels}ch` : ''}`;
-      args.push('-map', `0:${s.i}`, `-c:a:${outAudioIdx}`, 'copy', `-metadata:s:a:${outAudioIdx}`, `title=${label}`);
+      args.push(
+        '-map', `0:${s.i}`, `-c:a:${outAudioIdx}`, 'copy',
+        // clear any default flag inherited from the source so only the downmix is default
+        `-disposition:a:${outAudioIdx}`, '0',
+        `-metadata:s:a:${outAudioIdx}`, `title=${label}`
+      );
       outAudioIdx += 1;
     }
   }

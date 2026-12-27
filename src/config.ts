@@ -14,6 +14,7 @@ export const Config = {
   VIDEO_CRF: Number(env('VIDEO_CRF', '20')),
   VIDEO_PRESET: env('VIDEO_PRESET', 'veryfast'),
   VIDEO_CODEC_POLICY: env('VIDEO_CODEC_POLICY', 'auto') as 'auto' | 'h264' | 'h265' | 'hevc',
+  AUDIO_PREFERRED_LANG: env('AUDIO_PREFERRED_LANG', 'eng').trim().toLowerCase(),
   HEVC_ONLY_FOR_4K: env('HEVC_ONLY_FOR_4K', 'true') === 'true',
   HEVC_MIN_BITRATE_MBPS: Number(env('HEVC_MIN_BITRATE_MBPS', '10')),
   ENABLE_X264_FALLBACK: env('ENABLE_X264_FALLBACK', 'true') === 'true',

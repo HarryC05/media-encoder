@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+- Prefer an English audio track (new `AUDIO_PREFERRED_LANG`, default `eng`) for the stereo AAC downmix and default flag, falling back to the first track
+- Clear inherited default flags on copied audio tracks so only the downmix is default
+
 ## 1.2.1
 - Label secondary audio tracks with codec/channel count for easier manual selection in Plex
 
